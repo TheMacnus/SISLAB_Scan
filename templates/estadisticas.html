@@ -1,0 +1,63 @@
+<form method="get" class="filtros">
+  <div class="campos">
+    <label>Activo<select name="activo">
+      <option value="">Todos los activos</option>
+      {% for codigo, nombre in codigos %}
+      <option value="{{ codigo }}"{% if filtros.activo == codigo %} selected{% endif %}>{{ codigo }} · {{ nombre }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Resultado<select name="estado">
+      <option value="">Todos los resultados</option>
+      {% for estado in resultados %}
+      <option{% if filtros.estado == estado %} selected{% endif %}>{{ estado }}</option>
+      {% endfor %}
+    </select></label>
+    <label>Desde (UTC)<input type="date" name="desde" value="{{ filtros.desde }}"></label>
+    <label>Hasta (UTC)<input type="date" name="hasta" value="{{ filtros.hasta }}"></label>
+    <button>Aplicar filtros</button>
+    <a href="{{ url_for('inicio') }}">Limpiar</a>
+  </div>
+</form>
+{% macro cantidad(valor, sufijo='') -%}
+{{ (valor|string|replace('.', ',')) ~ sufijo if valor is not none else 'Sin datos' }}
+{%- endmacro %}
+<section class="cifras" aria-label="Indicadores del panel">
+  <div><strong>{{ estadisticas.diagnosticos }}</strong>Registros en la selección</div>
+  <div><strong>{{ cantidad(estadisticas.cobertura, ' %') }}</strong>Activos vigentes con registros</div>
+  <div><strong>{{ cantidad(estadisticas.porcentaje_completados, ' %') }}</strong>Diagnósticos completados</div>
+  <div><strong>{{ estadisticas.puertos_confirmados }}</strong>Puertos abiertos en la selección</div>
+  <div><strong>{{ cantidad(estadisticas.promedio) }}</strong>Media de puertos abiertos</div>
+  <div><strong>{{ cantidad(estadisticas.mediana) }}</strong>Mediana de puertos abiertos</div>
+</section>
+<h2>Distribución por resultado</h2>
+{% if estadisticas.estados %}
+<ul class="grafico">
+  {% for estado, total, proporcion in estadisticas.estados %}
+    <li><span>{{ estado }}</span><meter min="0" max="100" value="{{ proporcion }}" aria-label="{{ estado }}">{{ proporcion }} %</meter>
+      <span>{{ total }} · {{ cantidad(proporcion, ' %') }}</span></li>
+  {% endfor %}
+</ul>
+{% else %}<p>Sin registros para estos filtros.</p>{% endif %}
+<details>
+  <summary>Cómo se calculan los indicadores</summary>
+  <ul>
+    <li>Cobertura = activos vigentes distintos con registros ÷ activos vigentes del inventario × 100.
+        Valores actuales: {{ estadisticas.activos }} de {{ estadisticas.vigentes }}.</li>
+    <li>Completados = diagnósticos completados ÷ registros en la selección × 100.
+        Valores actuales: {{ estadisticas.completados }} de {{ estadisticas.diagnosticos }}.</li>
+    <li>Puertos abiertos en la selección = suma de los puertos confirmados en cada registro filtrado.
+        Si se escanea la misma IP más de una vez, cada registro aporta su recuento.</li>
+    <li>Media de puertos abiertos = suma de puertos abiertos en diagnósticos completados ÷ diagnósticos completados.
+        Valores actuales: {{ estadisticas.puertos }} puertos en {{ estadisticas.completados }} diagnósticos.</li>
+    <li>Mediana = valor central de los recuentos ordenados, o promedio de los dos centrales cuando hay un número par de diagnósticos.</li>
+  </ul>
+</details>
+<h2>Últimos registros de la selección</h2>
+<div class="contenedor-tabla"><table>
+<thead><tr><th>Informe</th><th>IP</th><th>Activo</th><th>Inicio UTC</th><th>Resultado</th><th>Abiertos</th></tr></thead>
+<tbody>
+{% for id, ip, red, activo, fecha, resultado, abiertos in recientes %}
+<tr><td><a href="{{ url_for('informe', identificador=id) }}">#{{ id }}</a></td><td>{{ ip }}</td><td>{{ activo or '—' }}</td>
+<td>{{ fecha }}</td><td>{{ resultado }}</td><td>{{ abiertos }}</td></tr>
+{% else %}<tr><td colspan="6">Sin registros en la selección.</td></tr>{% endfor %}
+</tbody></table></div>

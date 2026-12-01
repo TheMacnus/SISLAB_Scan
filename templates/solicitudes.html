@@ -1,0 +1,54 @@
+{% if activos %}
+<form method="post" class="filtros">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="accion" value="solicitar">
+  <div class="campos">
+    <label>Activo<select name="activo" required>
+      <option value="">Selecciona un activo</option>
+      {% for a in activos %}<option value="{{ a[0] }}">{{ a[1] }} · {{ a[2] }}</option>{% endfor %}
+    </select></label>
+  </div>
+  <label>Qué necesitas revisar<textarea name="motivo" maxlength="600" rows="2" required></textarea></label>
+  <button>Enviar solicitud</button>
+</form>
+{% else %}<p>Se necesita un activo vigente para solicitar un diagnóstico.</p>{% endif %}
+<form method="get">
+  <label>Estado <select name="estado">
+    <option value="">Todos</option>
+    {% for estado in estados %}<option{% if estado_filtro == estado %} selected{% endif %}>{{ estado }}</option>{% endfor %}
+  </select> <button>Filtrar</button></label>
+</form>
+{% for id, activo, codigo, nombre, solicitante, motivo, estado, creado, roe, ip, revisor, decision, escaneo, alcance in solicitudes %}
+<article class="solicitud">
+  <h2>#{{ id }} · {{ codigo }} · {{ nombre }} <span class="etiqueta">{{ estado }}</span></h2>
+  <p>{{ solicitante }} · {{ creado }} UTC</p>
+  <p>{{ motivo }}</p>
+  {% if revisor %}<p>Revisión de {{ revisor }}{% if roe %} · {{ roe }} · {{ ip }}{% endif %}{% if decision %} · {{ decision }}{% endif %}</p>{% endif %}
+  {% if escaneo %}<a href="{{ url_for('informe', identificador=escaneo) }}">Abrir informe #{{ escaneo }}</a>{% endif %}
+  {% if administrador and estado == 'Pendiente' %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <input type="hidden" name="solicitud" value="{{ id }}">
+      <label>Alcance autorizado <select name="alcance">
+        <option value="">{{ 'Selecciona un RoE' if alcances.get(activo) else 'Sin RoE vigente' }}</option>
+        {% for n, doc, direccion in alcances.get(activo, []) %}<option value="{{ n }}">{{ doc }} · {{ direccion }}</option>{% endfor %}
+      </select></label>
+      <label>Observación (obligatoria para rechazar)<input name="decision" maxlength="600"></label>
+      <button name="accion" value="aprobar"{% if not alcances.get(activo) %} disabled{% endif %}>Aprobar</button>
+      <button name="accion" value="rechazar">Rechazar</button>
+    </form>
+  {% elif administrador and estado == 'Aprobada' %}
+    <p>Ejecuta el diagnóstico en la aplicación de escritorio con la IP y el RoE indicados.</p>
+    {% if informes.get(id) %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <input type="hidden" name="solicitud" value="{{ id }}">
+      <label>Informe <select name="escaneo" required>
+        {% for informe, fecha, resultado in informes[id] %}<option value="{{ informe }}">#{{ informe }} · {{ fecha }} UTC · {{ resultado }}</option>{% endfor %}
+      </select></label>
+      <button name="accion" value="vincular">Vincular informe</button>
+    </form>
+    {% endif %}
+  {% endif %}
+</article>
+{% else %}<p>No hay solicitudes en esta vista.</p>{% endfor %}

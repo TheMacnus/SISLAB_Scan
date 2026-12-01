@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ titulo }} · Diagnóstico de red</title>
+<style>
+:root { color: #142d42; background: #f0f5fa; font: 16px/1.5 "Segoe UI", sans-serif; }
+* { box-sizing: border-box; }
+body { max-width: 76rem; padding: 1.25rem; margin: auto; }
+header, nav, .cifras, .campos { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+header { justify-content: space-between; }
+nav { margin: .8rem 0 1.2rem; }
+nav a { padding: .45rem .65rem; border-radius: .4rem; }
+nav a[aria-current] { background: #ddedf7; }
+a { color: #07577a; }
+main { background: white; border: 1px solid #d1e1ec; border-radius: .75rem; padding: clamp(1rem, 4vw, 2rem); }
+h1 { margin-block: 0 1rem; line-height: 1.2; }
+h2 { font-size: 1.2rem; }
+.cifras { margin-bottom: 1rem; }
+.cifras div { min-width: 9rem; flex: 1; background: #e7f1fa; padding: .8rem; border-radius: .5rem; }
+.cifras strong { display: block; font-size: 1.5rem; }
+label { display: block; margin: .5rem 0; }
+input, select, textarea, button { font: inherit; border: 1px solid #8da6b8; padding: .44rem .55rem; border-radius: .35rem; }
+textarea, .campos input, .campos select { display: block; width: 100%; }
+.campos label { flex: 1 1 14rem; }
+.campo-ancho { width: 100%; }
+button { background: #145777; color: white; border-color: #145777; cursor: pointer; }
+.ingreso { max-width: 24rem; }
+.ingreso input { display: block; width: 100%; }
+.ingreso button { margin-top: .6rem; }
+.contenedor-tabla { overflow-x: auto; margin-top: .8rem; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .5rem .65rem; border-bottom: 1px solid #d9e5ef; vertical-align: top; }
+th { background: #e7f1fa; }
+.aviso { padding: .65rem .8rem; background: #fff1dd; border-left: .25rem solid #895715; }
+.filtros { margin-bottom: 1rem; padding: .75rem; background: #f4f8fb; border-radius: .5rem; }
+.filtros label { margin: 0; }
+.grafico { list-style: none; padding: 0; margin: .75rem 0; }
+.grafico li { display: grid; grid-template-columns: minmax(8rem, 15rem) 1fr 6rem; gap: .5rem;
+              align-items: center; margin-block: .4rem; }
+.grafico meter { width: 100%; height: 1.1rem; }
+.solicitud { border-top: 1px solid #d9e5ef; margin-top: 1rem; padding-top: .8rem; }
+.solicitud h2 { margin: 0; }
+.etiqueta { display: inline-block; padding: .2rem .45rem; background: #e7f1fa; border-radius: .3rem; }
+.solicitud form { margin-top: .7rem; }
+</style>
+</head>
+<body>
+<header><strong>Diagnóstico de red</strong>
+{% if usuario %}
+<form action="{{ url_for('salir') }}" method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <span>{{ usuario[1] }}</span> <button>Cerrar sesión</button>
+</form>
+{% endif %}
+</header>
+{% if usuario %}
+<nav aria-label="Secciones">
+{% for clave, texto in [('resumen','Panel'), ('dispositivos','Dispositivos'), ('activos','Inventario'), ('diagnosticos','Historial de escaneos'), ('puertos','Puertos'), ('capturas','Wireshark')] %}
+<a href="{{ url_for('inicio', vista=clave) }}"{% if vista == clave %} aria-current="page"{% endif %}>{{ texto }}</a>
+{% endfor %}
+<a href="{{ url_for('inicio', vista='activos', mios=1) }}">Mis activos</a>
+<a href="{{ url_for('findings') }}"{% if mostrar_hallazgos %} aria-current="page"{% endif %}>Hallazgos</a>
+<a href="{{ url_for('importar_informe') }}"{% if mostrar_importacion %} aria-current="page"{% endif %}>Importar diagnóstico</a>
+<a href="{{ url_for('peticiones') }}"{% if mostrar_solicitudes %} aria-current="page"{% endif %}>Solicitudes</a>
+</nav>
+{% endif %}
+<main>
+<h1>{{ titulo }}</h1>
+{% if mensaje %}<p class="aviso" role="alert">{{ mensaje }}</p>{% endif %}
+{% if volver_ingreso %}<p><a href="{{ url_for('ingresar') }}">Volver a ingresar</a></p>{% endif %}
+{% if login %}
+<form class="ingreso" method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Usuario<input name="usuario" autocomplete="username" maxlength="64" required autofocus></label>
+  <label>Contraseña<input name="clave" type="password" autocomplete="current-password" maxlength="256" required></label>
+  <button>Ingresar</button>
+</form>
+{% elif estadisticas %}
+{% include "estadisticas.html" %}
+{% elif analizar %}
+{% include "analizar.html" %}
+{% elif detalle_diagnostico %}
+{% include "detalle_tecnico.html" %}
+{% elif mostrar_solicitudes %}
+{% include "solicitudes.html" %}
+{% elif mostrar_importacion %}
+<p>Carga un XML de Nmap para generar y guardar un informe del activo en el portal.</p>
+{% if alcances %}
+<form method="post" enctype="multipart/form-data" class="filtros">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <label>Activo y alcance autorizado<select name="alcance" required>
+    <option value="">Selecciona un alcance</option>
+    {% for id, codigo, nombre, ip, red, roe, _, _ in alcances %}
+    <option value="{{ id }}">{{ codigo }} · {{ nombre }} · {{ ip }} · {{ roe }}</option>
+    {% endfor %}
+  </select></label>
+  <label>Archivo XML de una IP (hasta 2 MiB)<input type="file" name="archivo" accept=".xml" required></label>
+  <button>Guardar y ver informe</button>
+</form>
+{% else %}<p>Para importar un diagnóstico, el activo debe tener un RoE vigente que autorice Nmap.</p>{% endif %}
+{% elif cifras %}
+<section class="cifras" aria-label="Totales">
+  {% for n, etiqueta in cifras %}<div><strong>{{ n }}</strong>{{ etiqueta }}</div>{% endfor %}
+</section>
+<form method="get">
+  <input type="hidden" name="vista" value="{{ vista }}">
+  {% if mios %}<input type="hidden" name="mios" value="1">{% endif %}
+  <label>Filtrar <input name="q" maxlength="120" value="{{ filtro }}"> <button>Buscar</button></label>
+</form>
+<div class="contenedor-tabla"><table>
+<thead><tr>{% for columna in columnas %}<th scope="col">{{ columna }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for fila in filas %}
+<tr>{% for valor in fila %}<td>{% if vista == 'diagnosticos' and loop.first %}<a href="{{ url_for('informe', identificador=valor) }}">{{ valor }}</a>{% else %}{{ valor if valor is not none else '—' }}{% endif %}</td>{% endfor %}</tr>
+{% else %}<tr><td colspan="{{ columnas|length }}">Sin registros para mostrar.</td></tr>{% endfor %}
+</tbody></table></div>
+{% elif mostrar_hallazgos %}
+{% if activos %}
+<h2>{{ 'Editar hallazgo' if selec[0] else 'Registrar hallazgo' }}</h2>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ session.csrf }}">
+  <input type="hidden" name="id" value="{{ selec[0] }}">
+  <div class="campos">
+    <label>Activo<select name="activo" required>
+      {% for a in activos %}<option value="{{ a[0] }}" {% if selec[1]|string == a[0]|string %}selected{% endif %}>{{ a[1] }} · {{ a[2] }}</option>{% endfor %}
+    </select></label>
+    <label>Título<input name="titulo" value="{{ selec[2] }}" maxlength="120" required></label>
+    <label>CVE<input name="cve" value="{{ selec[3] }}" maxlength="32"></label>
+    <label>CVSS v3.1<input name="cvss" inputmode="decimal" value="{{ '' if selec[4] is none else selec[4] }}" maxlength="10"></label>
+    <label>Estado<select name="estado">{% for e in estados %}<option {% if e == selec[6] %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+    <label>Severidad<select name="manual"><option value="">Automática</option>{% for s in severidades %}<option {% if s == selec[7] %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+  </div>
+  <label class="campo-ancho">Evidencia<textarea name="evidencia" maxlength="1000" rows="2">{{ selec[5] }}</textarea></label>
+  <label class="campo-ancho">Motivo del ajuste<textarea name="motivo" maxlength="500" rows="2">{{ selec[8] }}</textarea></label>
+  <button>Guardar hallazgo</button>
+</form>
+{% else %}<p>Registra un activo desde la aplicación del servidor para poder asociarle hallazgos.</p>{% endif %}
+<div class="contenedor-tabla"><table>
+<thead><tr><th>Activo</th><th>Hallazgo</th><th>CVE</th><th>Estado</th><th>Severidad</th></tr></thead>
+<tbody>
+{% for h in hallazgos %}
+<tr><td>{{ h[9] }}</td><td><a href="{{ url_for('findings', editar=h[0]) }}">{{ h[2] }}</a></td><td>{{ h[3] or '—' }}</td><td>{{ h[6] }}</td><td>{{ h[7] or clasificar(h[4]) }}{% if h[7] %} (manual){% endif %}</td></tr>
+{% else %}<tr><td colspan="5">Aún no hay hallazgos registrados.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+</main>
+</body>
+</html>

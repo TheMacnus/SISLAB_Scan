@@ -1,0 +1,40 @@
+<div class="cifras">
+  <div><strong>{{ equipo[0] }}</strong>{{ equipo[1] }}</div>
+  <div><strong>{{ equipo[8] or 'Sin vínculo' }}</strong>{{ equipo[9] or 'Sin RoE registrado' }}</div>
+  <div><strong>{{ equipo[6] }}</strong>{{ equipo[5] }} UTC</div>
+</div>
+<p>
+  <a href="{{ url_for('evidencia_tecnica', identificador=identificador) }}">Abrir detalle técnico</a>
+  · <a href="{{ url_for('exportar_informe', identificador=identificador, formato='html') }}">Descargar informe HTML</a>
+  · <a href="{{ url_for('exportar_informe', identificador=identificador, formato='zip') }}">Descargar evidencias ZIP</a>
+</p>
+<details open>
+  <summary>Resultados por etapa</summary>
+  <dl>{% for etapa, resultado, detalle in etapas %}
+    <dt><strong>{{ etapa }} · {{ resultado }}</strong></dt><dd>{{ detalle }}</dd>
+  {% endfor %}</dl>
+</details>
+<h2>Puertos y servicios</h2>
+<form method="get" class="filtros">
+  <div class="campos">
+    <label>Protocolo<select name="protocolo">
+      <option value="">Todos</option>
+      {% for p in ('tcp', 'udp') %}<option value="{{ p }}"{% if protocolo == p %} selected{% endif %}>{{ p|upper }}</option>{% endfor %}
+    </select></label>
+    <label>Estado<select name="estado">
+      <option value="">Todos</option>
+      <option value="open"{% if estado_puerto == 'open' %} selected{% endif %}>Abierto</option>
+      <option value="open|filtered"{% if estado_puerto == 'open|filtered' %} selected{% endif %}>Indeterminado</option>
+    </select></label>
+    <label>Puerto, servicio o versión<input name="q" maxlength="120" value="{{ buscar }}"></label>
+    <button>Aplicar</button>
+    <a href="{{ url_for('informe', identificador=identificador) }}">Limpiar</a>
+  </div>
+</form>
+<p>{{ abiertos }} abiertos · {{ indeterminados }} indeterminados ·
+   <a href="{{ url_for('exportar_informe', identificador=identificador, formato='csv', protocolo=protocolo, estado=estado_puerto, q=buscar) }}">Descargar CSV de la selección</a></p>
+<div class="contenedor-tabla"><table>
+  <thead><tr><th>Puerto</th><th>Protocolo</th><th>Estado</th><th>Servicio</th><th>Producto y versión</th><th>Comparación TCP</th></tr></thead>
+  <tbody>{% for fila in filas_puertos %}<tr>{% for valor in fila %}<td>{{ valor }}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="6">Sin puertos registrados para esta selección.</td></tr>{% endfor %}</tbody>
+</table></div>

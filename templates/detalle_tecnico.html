@@ -1,0 +1,33 @@
+{% set equipo = detalle_diagnostico.equipo %}
+<p><a href="{{ url_for('informe', identificador=detalle_diagnostico.id) }}">Volver al análisis y exportaciones</a></p>
+<div class="cifras">
+  <div><strong>{{ equipo[0] }}</strong>{{ equipo[1] }}</div>
+  <div><strong>{{ equipo[6] }}</strong>{{ equipo[5] }} UTC</div>
+  <div><strong>{{ equipo[8] or 'Sin activo vinculado' }}</strong>{{ equipo[9] or 'Sin RoE vinculado' }}</div>
+</div>
+<p>Registrado por {{ equipo[7] }} · {{ equipo[3] }}{% if equipo[2] %} · IPv4 local {{ equipo[2] }}{% endif %}</p>
+{% macro tabla(cabeceras, filas) %}
+<div class="contenedor-tabla"><table>
+  <thead><tr>{% for c in cabeceras %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for fila in filas %}<tr>{% for celda in fila %}<td>{{ celda if celda != '' else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% endmacro %}
+{% for etapa, resultado, evidencia in detalle_diagnostico.etapas %}
+<details class="solicitud" {% if etapa in ('TCP', 'TCP SYN', 'UDP', 'SO', 'Importado') %}open{% endif %}>
+  <summary><strong>{{ etapa }} · {{ resultado }}</strong></summary>
+  {% if evidencia.aviso %}<p>{{ evidencia.aviso }}</p>{% endif %}
+  {% set metadatos = datos_etapa(evidencia) %}
+  {% if metadatos %}{{ tabla(('Dato del equipo', 'Valor'), metadatos) }}{% endif %}
+  {% if evidencia.totales %}
+  <p>{% for estado, n in evidencia.totales %}{{ n }} {{ estado }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+  {% if evidencia.grupos %}<h2>Puertos agrupados por Nmap</h2>{{ tabla(('Estado', 'Cantidad', 'Motivo'), evidencia.grupos) }}{% endif %}
+  {% if evidencia.observaciones %}
+  <h2>Puertos detallados en el XML</h2>
+  {{ tabla(('Protocolo', 'Puerto', 'Estado', 'Razón', 'Servicio', 'Producto y versión', 'Método', 'Confianza'), evidencia.observaciones) }}
+  {% endif %}
+  {% if evidencia.sistemas %}
+  <h2>Candidatos de sistema operativo</h2>{{ tabla(('Sistema', 'Coincidencia %', 'Familia y tipo'), evidencia.sistemas) }}
+  {% endif %}
+</details>
+{% else %}<p>Este escaneo anterior no tiene etapas o archivos de evidencia.</p>{% endfor %}
